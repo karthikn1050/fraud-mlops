@@ -1,6 +1,22 @@
-/train_transaction.csv
+# Python envs
 .venv
-.github
-.dvc
-.claude
 venv
+
+# Claude / GitHub config
+.github
+.claude
+
+# DVC internals (registry tracked separately)
+.dvc
+
+# Large raw data — use DVC to version these
+data/raw/*.csv
+data/raw/*.zip
+data/raw/*.parquet
+
+# Feature store materialized data
+feature_store/data/
+
+# Large report artifacts (store in NFS / object storage, not git)
+reports/*.json
+reports/*.html
