@@ -1,0 +1,42 @@
+apiVersion: kyverno.io/v1
+kind: ClusterPolicy
+metadata:
+  name: verify-serving-image-signature
+  annotations:
+    policies.kyverno.io/title: Verify Cosign Signature on Serving Image
+    policies.kyverno.io/description: >
+      All Pods in the fraud-serving namespace must use images that have been
+      signed by the GitHub Actions OIDC identity via Sigstore keyless signing.
+      Unsigned or tampered images are rejected at admission time.
+spec:
+  validationFailureAction: Enforce
+  background: false    # only enforce on new/updated resources, not existing
+  rules:
+  - name: verify-fraud-serving-image
+    match:
+      any:
+      - resources:
+          kinds: [Pod]
+          namespaces: [fraud-serving]
+    verifyImages:
+    - imageReferences:
+      - "harbor.local/fraud/serving:*"
+      attestors:
+      - entries:
+        - keyless:
+            # GitHub Actions OIDC issuer
+            issuer: https://token.actions.githubusercontent.com
+            # Lock to your specific repository
+            subject: "https://github.com/vasanDEV1/fraud-mlops/.github/workflows/build-push.yaml@refs/heads/main"
+            rekor:
+              url: https://rekor.sigstore.dev
+      # Also verify SBOM attestation exists
+      attestations:
+      - predicateType: https://spdx.dev/Document
+        attestors:
+        - entries:
+          - keyless:
+              issuer: https://token.actions.githubusercontent.com
+              subject: "https://github.com/vasanDEV1/fraud-mlops/.github/workflows/build-push.yaml@refs/heads/main"
+              rekor:
+                url: https://rekor.sigstore.dev

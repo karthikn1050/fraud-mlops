@@ -1,0 +1,20 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: fraud-serving
+  namespace: argocd
+spec:
+  project: default
+  source:
+    repoURL: https://github.com/karthikn1050/fraud-mlops
+    targetRevision: main
+    path: infra/fraud-serving
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: fraud-serving
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true

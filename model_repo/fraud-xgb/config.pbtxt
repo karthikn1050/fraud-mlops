@@ -1,0 +1,20 @@
+name: "fraud-xgb"
+backend: "fil"
+max_batch_size: 64
+
+# 44 features: 34 transaction + 10 identity (isFraud dropped in data_prep)
+input [{ name: "input__0", data_type: TYPE_FP32, dims: [44] }]
+output [{ name: "output__0", data_type: TYPE_FP32, dims: [1] }]
+
+instance_group [{ kind: KIND_CPU, count: 2 }]
+
+parameters [
+  { key: "model_type",    value: { string_value: "xgboost" } },
+  { key: "predict_proba", value: { string_value: "true" } },
+  { key: "output_class",  value: { string_value: "true" } },
+  { key: "threshold",     value: { string_value: "0.5" } }
+]
+
+dynamic_batching {
+  max_queue_delay_microseconds: 5000
+}

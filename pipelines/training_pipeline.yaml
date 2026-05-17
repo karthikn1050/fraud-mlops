@@ -1,0 +1,286 @@
+# PIPELINE DEFINITION
+# Name: fraud-training-pipeline
+# Inputs:
+#    dataset_hash: str
+#    git_sha: str
+# Outputs:
+#    train-metrics_output: system.Metrics
+components:
+  comp-data-prep:
+    executorLabel: exec-data-prep
+    outputDefinitions:
+      artifacts:
+        output_dataset:
+          artifactType:
+            schemaTitle: system.Dataset
+            schemaVersion: 0.0.1
+  comp-register:
+    executorLabel: exec-register
+    inputDefinitions:
+      artifacts:
+        metrics_input:
+          artifactType:
+            schemaTitle: system.Metrics
+            schemaVersion: 0.0.1
+        model_input:
+          artifactType:
+            schemaTitle: system.Model
+            schemaVersion: 0.0.1
+      parameters:
+        dataset_hash:
+          parameterType: STRING
+        git_sha:
+          parameterType: STRING
+        run_id:
+          parameterType: STRING
+  comp-train:
+    executorLabel: exec-train
+    inputDefinitions:
+      artifacts:
+        input_dataset:
+          artifactType:
+            schemaTitle: system.Dataset
+            schemaVersion: 0.0.1
+      parameters:
+        dataset_hash:
+          parameterType: STRING
+        git_sha:
+          parameterType: STRING
+    outputDefinitions:
+      artifacts:
+        metrics_output:
+          artifactType:
+            schemaTitle: system.Metrics
+            schemaVersion: 0.0.1
+        model_output:
+          artifactType:
+            schemaTitle: system.Model
+            schemaVersion: 0.0.1
+      parameters:
+        Output:
+          parameterType: STRING
+deploymentSpec:
+  executors:
+    exec-data-prep:
+      container:
+        args:
+        - --executor_input
+        - '{{$}}'
+        - --function_to_execute
+        - data_prep
+        command:
+        - sh
+        - -c
+        - "\nif ! [ -x \"$(command -v pip)\" ]; then\n    python3 -m ensurepip ||\
+          \ python3 -m ensurepip --user || apt-get install python3-pip\nfi\n\nPIP_DISABLE_PIP_VERSION_CHECK=1\
+          \ python3 -m pip install --quiet --no-warn-script-location 'kfp==2.7.0'\
+          \ '--no-deps' 'typing-extensions>=3.7.4,<5; python_version<\"3.9\"' && \"\
+          $0\" \"$@\"\n"
+        - sh
+        - -ec
+        - 'program_path=$(mktemp -d)
+
+
+          printf "%s" "$0" > "$program_path/ephemeral_component.py"
+
+          _KFP_RUNTIME=true python3 -m kfp.dsl.executor_main                         --component_module_path                         "$program_path/ephemeral_component.py"                         "$@"
+
+          '
+        - "\nimport kfp\nfrom kfp import dsl\nfrom kfp.dsl import *\nfrom typing import\
+          \ *\n\ndef data_prep(output_dataset: Output[Dataset]):\n    from feast import\
+          \ FeatureStore\n    import pandas as pd\n\n    store = FeatureStore(repo_path=\"\
+          /app/feature_store\")\n\n    tx = pd.read_parquet(\"/app/feature_store/data/transactions.parquet\"\
+          )\n    entity_df = tx[[\"TransactionID\", \"event_timestamp\"]].copy()\n\
+          \n    features = store.get_historical_features(\n        entity_df=entity_df,\n\
+          \        features=[\n            \"transaction_features:TransactionAmt\"\
+          ,\n            \"transaction_features:ProductCD\",\n            \"transaction_features:card1\"\
+          ,\n            \"transaction_features:card2\",\n            \"transaction_features:card3\"\
+          ,\n            \"transaction_features:card5\",\n            \"transaction_features:addr1\"\
+          ,\n            \"transaction_features:addr2\",\n            \"transaction_features:dist1\"\
+          ,\n            \"transaction_features:P_emaildomain\",\n            \"transaction_features:R_emaildomain\"\
+          ,\n            \"transaction_features:C1\",\n            \"transaction_features:C2\"\
+          ,\n            \"transaction_features:C6\",\n            \"transaction_features:C7\"\
+          ,\n            \"transaction_features:C9\",\n            \"transaction_features:C11\"\
+          ,\n            \"transaction_features:C13\",\n            \"transaction_features:C14\"\
+          ,\n            \"transaction_features:D1\",\n            \"transaction_features:D4\"\
+          ,\n            \"transaction_features:D10\",\n            \"transaction_features:D15\"\
+          ,\n            \"transaction_features:M4\",\n            \"transaction_features:M6\"\
+          ,\n            \"transaction_features:V12\",\n            \"transaction_features:V13\"\
+          ,\n            \"transaction_features:V14\",\n            \"transaction_features:V17\"\
+          ,\n            \"transaction_features:V20\",\n            \"transaction_features:V29\"\
+          ,\n            \"transaction_features:V30\",\n            \"transaction_features:V33\"\
+          ,\n            \"transaction_features:V34\",\n            \"transaction_features:isFraud\"\
+          ,\n            \"identity_features:id_01\",\n            \"identity_features:id_02\"\
+          ,\n            \"identity_features:id_05\",\n            \"identity_features:id_06\"\
+          ,\n            \"identity_features:id_11\",\n            \"identity_features:id_13\"\
+          ,\n            \"identity_features:id_17\",\n            \"identity_features:id_19\"\
+          ,\n            \"identity_features:id_20\",\n            \"identity_features:DeviceType\"\
+          ,\n        ],\n    ).to_df()\n\n    # encode categoricals\n    for col in\
+          \ features.select_dtypes(\"object\").columns:\n        features[col] = features[col].astype(\"\
+          category\").cat.codes\n\n    features = features.drop(columns=[\"TransactionID\"\
+          , \"event_timestamp\"])\n    features.to_parquet(output_dataset.path, index=False)\n\
+          \n"
+        image: fraud-feature-store:1.0.0
+    exec-register:
+      container:
+        args:
+        - --executor_input
+        - '{{$}}'
+        - --function_to_execute
+        - register
+        command:
+        - sh
+        - -c
+        - "\nif ! [ -x \"$(command -v pip)\" ]; then\n    python3 -m ensurepip ||\
+          \ python3 -m ensurepip --user || apt-get install python3-pip\nfi\n\nPIP_DISABLE_PIP_VERSION_CHECK=1\
+          \ python3 -m pip install --quiet --no-warn-script-location 'kfp==2.7.0'\
+          \ '--no-deps' 'typing-extensions>=3.7.4,<5; python_version<\"3.9\"'  &&\
+          \  python3 -m pip install --quiet --no-warn-script-location 'mlflow' 'xgboost'\
+          \ && \"$0\" \"$@\"\n"
+        - sh
+        - -ec
+        - 'program_path=$(mktemp -d)
+
+
+          printf "%s" "$0" > "$program_path/ephemeral_component.py"
+
+          _KFP_RUNTIME=true python3 -m kfp.dsl.executor_main                         --component_module_path                         "$program_path/ephemeral_component.py"                         "$@"
+
+          '
+        - "\nimport kfp\nfrom kfp import dsl\nfrom kfp.dsl import *\nfrom typing import\
+          \ *\n\ndef register(\n    model_input: Input[Model],\n    metrics_input:\
+          \ Input[Metrics],\n    dataset_hash: str,\n    git_sha: str,\n    run_id:\
+          \ str,\n):\n    import mlflow\n\n    mlflow.set_tracking_uri(\"http://mlflow.mlflow.svc.cluster.local:80\"\
+          )\n    auc = metrics_input.metadata[\"val_roc_auc\"]\n\n    if auc < 0.85:\n\
+          \        raise ValueError(f\"Model AUC {auc:.4f} below minimum threshold\
+          \ 0.85\")\n\n    result = mlflow.register_model(\n        model_uri=f\"\
+          runs:/{run_id}/model\",\n        name=\"fraud-xgboost\",\n        tags={\"\
+          dataset_hash\": dataset_hash, \"git_sha\": git_sha},\n    )\n    print(f\"\
+          Registered version: {result.version}\")\n\n"
+        image: python:3.11
+    exec-train:
+      container:
+        args:
+        - --executor_input
+        - '{{$}}'
+        - --function_to_execute
+        - train
+        command:
+        - sh
+        - -c
+        - "\nif ! [ -x \"$(command -v pip)\" ]; then\n    python3 -m ensurepip ||\
+          \ python3 -m ensurepip --user || apt-get install python3-pip\nfi\n\nPIP_DISABLE_PIP_VERSION_CHECK=1\
+          \ python3 -m pip install --quiet --no-warn-script-location 'kfp==2.7.0'\
+          \ '--no-deps' 'typing-extensions>=3.7.4,<5; python_version<\"3.9\"'  &&\
+          \  python3 -m pip install --quiet --no-warn-script-location 'xgboost' 'mlflow'\
+          \ 'scikit-learn' && \"$0\" \"$@\"\n"
+        - sh
+        - -ec
+        - 'program_path=$(mktemp -d)
+
+
+          printf "%s" "$0" > "$program_path/ephemeral_component.py"
+
+          _KFP_RUNTIME=true python3 -m kfp.dsl.executor_main                         --component_module_path                         "$program_path/ephemeral_component.py"                         "$@"
+
+          '
+        - "\nimport kfp\nfrom kfp import dsl\nfrom kfp.dsl import *\nfrom typing import\
+          \ *\n\ndef train(\n    input_dataset: Input[Dataset],\n    model_output:\
+          \ Output[Model],\n    metrics_output: Output[Metrics],\n    dataset_hash:\
+          \ str,\n    git_sha: str,\n) -> str:\n    import xgboost as xgb\n    import\
+          \ mlflow\n    import pandas as pd\n    from sklearn.model_selection import\
+          \ train_test_split\n    from sklearn.metrics import roc_auc_score\n\n  \
+          \  mlflow.set_tracking_uri(\"http://mlflow.mlflow.svc.cluster.local:80\"\
+          )\n    mlflow.set_experiment(\"fraud-detection\")\n\n    df = pd.read_parquet(input_dataset.path)\n\
+          \    X = df.drop(columns=[\"isFraud\"])\n    y = df[\"isFraud\"]\n    X_train,\
+          \ X_val, y_train, y_val = train_test_split(X, y, test_size=0.2, stratify=y)\n\
+          \n    with mlflow.start_run() as run:\n        mlflow.set_tags({\"dataset_hash\"\
+          : dataset_hash, \"git_sha\": git_sha})\n        model = xgb.XGBClassifier(n_estimators=300,\
+          \ max_depth=6, use_label_encoder=False)\n        model.fit(X_train, y_train,\
+          \ eval_set=[(X_val, y_val)], early_stopping_rounds=20)\n\n        auc =\
+          \ roc_auc_score(y_val, model.predict_proba(X_val)[:, 1])\n        mlflow.log_metric(\"\
+          val_roc_auc\", auc)\n        mlflow.xgboost.log_model(model, \"model\")\n\
+          \        metrics_output.log_metric(\"val_roc_auc\", auc)\n        run_id\
+          \ = run.info.run_id\n\n    model.save_model(model_output.path)\n    return\
+          \ run_id\n\n"
+        image: python:3.11
+pipelineInfo:
+  name: fraud-training-pipeline
+root:
+  dag:
+    outputs:
+      artifacts:
+        train-metrics_output:
+          artifactSelectors:
+          - outputArtifactKey: metrics_output
+            producerSubtask: train
+    tasks:
+      data-prep:
+        cachingOptions:
+          enableCache: true
+        componentRef:
+          name: comp-data-prep
+        taskInfo:
+          name: data-prep
+      register:
+        cachingOptions:
+          enableCache: true
+        componentRef:
+          name: comp-register
+        dependentTasks:
+        - train
+        inputs:
+          artifacts:
+            metrics_input:
+              taskOutputArtifact:
+                outputArtifactKey: metrics_output
+                producerTask: train
+            model_input:
+              taskOutputArtifact:
+                outputArtifactKey: model_output
+                producerTask: train
+          parameters:
+            dataset_hash:
+              componentInputParameter: dataset_hash
+            git_sha:
+              componentInputParameter: git_sha
+            run_id:
+              taskOutputParameter:
+                outputParameterKey: Output
+                producerTask: train
+        taskInfo:
+          name: register
+      train:
+        cachingOptions:
+          enableCache: true
+        componentRef:
+          name: comp-train
+        dependentTasks:
+        - data-prep
+        inputs:
+          artifacts:
+            input_dataset:
+              taskOutputArtifact:
+                outputArtifactKey: output_dataset
+                producerTask: data-prep
+          parameters:
+            dataset_hash:
+              componentInputParameter: dataset_hash
+            git_sha:
+              componentInputParameter: git_sha
+        taskInfo:
+          name: train
+  inputDefinitions:
+    parameters:
+      dataset_hash:
+        parameterType: STRING
+      git_sha:
+        parameterType: STRING
+  outputDefinitions:
+    artifacts:
+      train-metrics_output:
+        artifactType:
+          schemaTitle: system.Metrics
+          schemaVersion: 0.0.1
+schemaVersion: 2.1.0
+sdkVersion: kfp-2.7.0

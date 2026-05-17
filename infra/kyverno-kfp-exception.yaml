@@ -1,0 +1,23 @@
+apiVersion: kyverno.io/v2
+kind: PolicyException
+metadata:
+  name: kfp-exception
+  namespace: kubeflow
+spec:
+  exceptions:
+  - policyName: require-non-root
+    ruleNames:
+    - autogen-check-non-root
+    - check-non-root
+  - policyName: require-resource-limits
+    ruleNames:
+    - autogen-check-container-resources
+    - check-container-resources
+  match:
+    any:
+    - resources:
+        kinds:
+        - Deployment
+        - Pod
+        namespaces:
+        - kubeflow

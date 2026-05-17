@@ -1,0 +1,23 @@
+apiVersion: kyverno.io/v2
+kind: PolicyException
+metadata:
+  name: kserve-exception
+  namespace: fraud-serving
+spec:
+  exceptions:
+  - policyName: require-non-root
+    ruleNames:
+    - autogen-check-non-root
+    - check-non-root
+  - policyName: disallow-latest-tag
+    ruleNames:
+    - autogen-require-image-tag
+    - require-image-tag
+  match:
+    any:
+    - resources:
+        kinds:
+        - Deployment
+        - Pod
+        namespaces:
+        - fraud-serving

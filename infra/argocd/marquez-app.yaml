@@ -1,0 +1,32 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: marquez
+  namespace: argocd
+spec:
+  project: default
+  source:
+    repoURL: https://marquezproject.github.io/marquez
+    chart: marquez
+    targetRevision: 0.50.0
+    helm:
+      valueFiles:
+        - values.yaml
+      # valueFiles resolved relative to the values source below
+  sources:
+    - repoURL: https://marquezproject.github.io/marquez
+      chart: marquez
+      targetRevision: 0.50.0
+    - repoURL: https://github.com/karthikn1050/fraud-mlops
+      targetRevision: main
+      path: infra/marquez
+      ref: values
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: lineage
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true

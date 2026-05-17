@@ -1,0 +1,35 @@
+apiVersion: serving.kserve.io/v1beta1
+kind: InferenceService
+metadata:
+  name: fraud-xgb-cpu
+  namespace: fraud-serving
+  annotations:
+    # ArgoCD will update the canaryTrafficPercent to 0 once challenger is promoted
+    serving.kserve.io/deploymentMode: RawDeployment
+spec:
+  predictor:
+    # ── champion ────────────────────────────────────────────────────────────
+    xgboost:
+      storageUri: pvc://model-pvc/champion
+      resources:
+        requests:
+          cpu: "1"
+          memory: 1Gi
+        limits:
+          cpu: "4"
+          memory: 4Gi
+
+  # ── challenger (canary) ─────────────────────────────────────────────────
+  # Set canaryTrafficPercent to 0 to disable; raise to 10 for shadow, 50 for A/B
+  canaryTrafficPercent: 10
+  canary:
+    predictor:
+      xgboost:
+        storageUri: pvc://model-pvc/challenger
+        resources:
+          requests:
+            cpu: "1"
+            memory: 1Gi
+          limits:
+            cpu: "4"
+            memory: 4Gi

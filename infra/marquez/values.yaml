@@ -1,0 +1,43 @@
+marquez:
+  db:
+    host: marquez-postgresql
+    port: 5432
+    name: marquez
+    user: marquez
+  # Secret must contain key "postgresql-password"
+  existingSecret: marquez-db-secret
+
+postgresql:
+  enabled: true
+  auth:
+    username: marquez
+    database: marquez
+    existingSecret: marquez-db-secret
+
+web:
+  enabled: true
+  port: 3000
+
+api:
+  port: 5000
+
+# Kyverno: require-non-root
+podSecurityContext:
+  runAsNonRoot: true
+  runAsUser: 1000
+  fsGroup: 1000
+
+containerSecurityContext:
+  allowPrivilegeEscalation: false
+  capabilities:
+    drop: ["ALL"]
+  readOnlyRootFilesystem: true
+
+# Kyverno: require-resource-limits
+resources:
+  requests:
+    cpu: 100m
+    memory: 256Mi
+  limits:
+    cpu: 500m
+    memory: 512Mi

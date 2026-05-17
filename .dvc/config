@@ -1,0 +1,4 @@
+[core]
+    remote = nfs-remote
+['remote "nfs-remote"']
+    url = /mnt/nfs/dvc-store

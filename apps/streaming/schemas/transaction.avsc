@@ -1,0 +1,12 @@
+{
+  "type": "record",
+  "name": "Transaction",
+  "namespace": "com.fraud",
+  "fields": [
+    {"name": "transaction_id", "type": "string"},
+    {"name": "card_id",        "type": "string"},
+    {"name": "amount",         "type": "double"},
+    {"name": "merchant_id",   "type": "string"},
+    {"name": "event_time",    "type": "long", "logicalType": "timestamp-millis"}
+  ]
+}

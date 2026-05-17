@@ -1,0 +1,27 @@
+apiVersion: kyverno.io/v2
+kind: PolicyException
+metadata:
+  name: kserve-controller-exception
+  namespace: kserve
+spec:
+  exceptions:
+  - policyName: require-non-root
+    ruleNames:
+    - autogen-check-non-root
+    - check-non-root
+  - policyName: require-resource-limits
+    ruleNames:
+    - autogen-check-container-resources
+    - check-container-resources
+  - policyName: disallow-latest-tag
+    ruleNames:
+    - autogen-require-image-tag
+    - require-image-tag
+  match:
+    any:
+    - resources:
+        kinds:
+        - Deployment
+        - Pod
+        namespaces:
+        - kserve
